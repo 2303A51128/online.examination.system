@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Real-Time Online Examination System</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    :root{--accent:#0ea5a4;--muted:#6b7280;--bg:#f3f6fb}
+    *{box-sizing:border-box;font-family:Inter,Segoe UI,Roboto,Arial,sans-serif}
+    html,body,#app{height:100%;margin:0}
+    body{background:linear-gradient(180deg,#eef2ff 0%,#f8ffff 100%);color:#0f172a}
+    .app{display:flex;height:100vh;}
+    .sidebar{width:320px;background:linear-gradient(180deg,#ffffff,#f8fafc);box-shadow:2px 0 18px rgba(15,23,42,0.06);padding:28px;}
+    .brand{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+    .brand .logo{width:48px;height:48px;background:var(--accent);border-radius:10px;display:grid;place-items:center;color:white;font-weight:700}
+    h1{font-size:18px;margin:0}
+    .nav{margin-top:18px}
+    .nav button{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border:0;background:transparent;border-radius:8px;text-align:left;color:#07203a;font-weight:600;cursor:pointer}
+    .nav button:hover{background:#ecfeff}
+    .content{flex:1;padding:28px;overflow:auto}
+    .topbar{display:flex;justify-content:space-between;align-items:center}
+    .card{background:white;border-radius:12px;padding:18px;box-shadow:0 6px 18px rgba(2,6,23,0.06);margin-top:18px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+    .btn{background:var(--accent);color:white;padding:10px 14px;border-radius:10px;border:0;cursor:pointer}
+    .muted{color:var(--muted)}
+    /* exam UI */
+    .exam-list li{padding:12px;border-radius:8px;display:flex;justify-content:space-between;align-items:center}
+    .exam-list li:hover{background:#f8fffe}
+    .modal{position:fixed;inset:0;background:rgba(2,6,23,0.45);display:none;place-items:center}
+    .modal .panel{width:90%;max-width:980px;background:white;padding:18px;border-radius:12px}
+    .question{margin:12px 0;padding:12px;border-radius:8px;border:1px solid #eef2ff}
+    .options label{display:block;padding:8px;border-radius:8px;margin:8px 0;border:1px dashed #e6eef0;cursor:pointer}
+    .timer{font-weight:700;color:#0f766e}
+    .progress{height:10px;background:#f1f5f9;border-radius:999px;overflow:hidden}
+    .progress > i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#06b6d4)}
+    .footer{margin-top:12px;display:flex;justify-content:space-between;align-items:center}
+    /* responsive */
+    @media (max-width:900px){.sidebar{display:none}.app{flex-direction:column}.content{padding:14px}}
+  </style>
+</head>
+<body>
+<div id="app" class="app">
+  <aside class="sidebar" aria-label="Main sidebar">
+    <div class="brand">
+      <div class="logo">E</div>
+      <div>
+        <h1>ExamHub</h1>
+        <div class="muted">Real-time online exams • Full-screen</div>
+      </div>
+    </div>
+
+    <div id="authArea" class="card">
+      <div id="welcome">Not signed in</div>
+      <div style="margin-top:10px;display:flex;gap:8px">
+        <button id="signinBtn" class="btn">Sign in</button>
+        <button id="signupBtn" style="padding:10px;border-radius:10px">Register</button>
+      </div>
+      <small class="muted">Your data is stored locally (demo)</small>
+    </div>
+
+    <nav class="nav card" aria-label="Navigation">
+      <button data-view="dashboard"><i class="fa-solid fa-gauge"></i> Dashboard</button>
+      <button data-view="exams"><i class="fa-solid fa-file-lines"></i> Exams</button>
+      <button data-view="quizzes"><i class="fa-solid fa-question"></i> Quizzes</button>
+      <button data-view="projects"><i class="fa-solid fa-diagram-project"></i> Projects</button>
+      <button data-view="results"><i class="fa-solid fa-chart-column"></i> Results</button>
+      <button data-view="profile"><i class="fa-solid fa-user"></i> Profile</button>
+    </nav>
+
+    <div class="card" style="margin-top:18px">
+      <h3 style="margin:0 0 8px 0">Enrolled Courses</h3>
+      <ul id="coursesList" style="list-style:none;padding:0;margin:0" class="muted"></ul>
+    </div>
+  </aside>
+
+  <main class="content">
+    <div class="topbar">
+      <div>
+        <h2 id="pageTitle">Dashboard</h2>
+        <div class="muted" id="subtitle">Take exams, see grades and projects</div>
+      </div>
+      <div style="display:flex;gap:12px;align-items:center">
+        <div class="muted">Welcome, <span id="userName">Guest</span></div>
+        <div style="width:1px;height:36px;background:#eef2ff"></div>
+        <div class="card" style="padding:8px 12px;border-radius:9999px"> <i class="fa-solid fa-bell"></i></div>
+      </div>
+    </div>
+
+    <section id="dashboardView" class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <h3 style="margin:0">Your Overview</h3>
+          <div class="muted">Courses, upcoming exams and quick actions</div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button id="quickExam" class="btn"><i class="fa-solid fa-play"></i> Start Quick Exam</button>
+          <button id="enrollCourse" style="padding:10px;border-radius:10px">Enroll</button>
+        </div>
+      </div>
+
+      <div class="grid" style="margin-top:18px">
+        <div class="card">
+          <h4 style="margin:0">Upcoming Exams</h4>
+          <ul id="upcomingExams" class="exam-list" style="list-style:none;padding:0;margin-top:12px"></ul>
+        </div>
+
+        <div class="card">
+          <h4 style="margin:0">Quick Stats</h4>
+          <div style="display:flex;gap:12px;margin-top:12px">
+            <div style="flex:1">
+              <div class="muted">Exams taken</div>
+              <div id="statExams" style="font-size:22px;font-weight:700">0</div>
+            </div>
+            <div style="flex:1">
+              <div class="muted">Quizzes taken</div>
+              <div id="statQuizzes" style="font-size:22px;font-weight:700">0</div>
+            </div>
+            <div style="flex:1">
+              <div class="muted">Average score</div>
+              <div id="statAvg" style="font-size:22px;font-weight:700">0%</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h4 style="margin:0">Projects</h4>
+          <ul id="projectList" style="list-style:none;padding:0;margin-top:12px"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="examsView" class="card" style="display:none">
+      <h3>Exams</h3>
+      <div class="muted">10 real sample exams. Each exam has its own timer and auto-save.</div>
+      <ul id="examsList" class="exam-list" style="list-style:none;padding:12px;margin-top:12px"></ul>
+    </section>
+
+    <section id="quizzesView" class="card" style="display:none">
+      <h3>Quizzes</h3>
+      <div class="muted">10 quick quizzes for practice.</div>
+      <ul id="quizzesList" class="exam-list" style="list-style:none;padding:12px;margin-top:12px"></ul>
+    </section>
+
+    <section id="projectsView" class="card" style="display:none">
+      <h3>Projects</h3>
+      <div class="muted">5 mini projects to submit and get evaluated.</div>
+      <ul id="projectsUL" style="list-style:none;padding:0;margin-top:12px"></ul>
+    </section>
+
+    <section id="resultsView" class="card" style="display:none">
+      <h3>Results & Grades</h3>
+      <div id="resultsContainer"></div>
+    </section>
+
+    <section id="profileView" class="card" style="display:none">
+      <h3>Profile</h3>
+      <div id="profileInfo"></div>
+    </section>
+  </main>
+</div>
+
+<!-- modal for exam/quiz taking -->
+<div id="modal" class="modal"><div class="panel" role="dialog" aria-modal="true">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <h3 id="modalTitle">Take Exam</h3>
+    <div><span class="timer" id="timer">00:00</span> <button id="closeModal" style="margin-left:12px;padding:8px;border-radius:8px">Close</button></div>
+  </div>
+  <div id="modalBody" style="margin-top:12px;max-height:60vh;overflow:auto"></div>
+  <div class="footer">
+    <div style="width:60%"><div class="progress"><i id="progBar" style="width:0%"></i></div></div>
+    <div>
+      <button id="saveAnswers" style="margin-right:8px" class="btn">Save</button>
+      <button id="submitAnswers" class="btn">Submit</button>
+    </div>
+  </div>
+</div></div>
+
+<script>
+// -------------------------- Sample data (10 exams, 10 quizzes, 5 projects) --------------------------
+const COURSES = [
+  {id:'c1',title:'Mathematics I',desc:'Calculus & Linear Algebra'},
+  {id:'c2',title:'Data Structures',desc:'Arrays, Linked Lists, Trees'},
+  {id:'c3',title:'Web Development',desc:'HTML, CSS, JavaScript'}
+];
+
+// Utility: create simple questions (realistic)
+function sampleQuestionsForCourse(courseId, n){
+  const qpool = {
+    c1:[
+      {q:'Differentiate f(x)=x^3 - 5x + 2',opts:['3x^2 -5','3x^2 +5','x^2 -5','5x^2 -3'],ans:0},
+      {q:'Integral of 2x dx = ?',opts:['x^2 + C','2x + C','x + C','x^2/2 + C'],ans:0},
+      {q:'Solve determinant |1 2;3 4| = ?',opts:['-2','2','-5','5'],ans:0},
+      {q:'Eigenvalues of [[2,0],[0,3]] are',opts:['2 and 3','-2 and -3','1 and 5','0 and 5'],ans:0},
+      {q:'What is gradient of f(x,y)=x^2+y^2 at (1,2)?',opts:['(2,4)','(1,2)','(2,2)','(1,4)'],ans:0}
+    ],
+    c2:[
+      {q:'What is the time complexity of binary search?',opts:['O(log n)','O(n)','O(n log n)','O(1)'],ans:0},
+      {q:'Which data structure uses FIFO?',opts:['Queue','Stack','Tree','Graph'],ans:0},
+      {q:'Which traversal gives LNR in binary tree?',opts:['Inorder','Preorder','Postorder','Level Order'],ans:0},
+      {q:'What is a heap used for?',opts:['Priority Queue','Stack','Hashing','Searching'],ans:0},
+      {q:'Which structure stores key-value pairs?',opts:['Hash Map','Array','List','Stack'],ans:0}
+    ],
+    c3:[
+      {q:'HTML tag to create a link?',opts:['<a>','<p>','<div>','<link>'],ans:0},
+      {q:'CSS property to center text?',opts:['text-align:center','align:center','center-text','justify:center'],ans:0},
+      {q:'Which is JS function to select element by id?',opts:['document.getElementById','querySelectorAll','#get'],ans:0},
+      {q:'Which status code means Not Found?',opts:['404','200','500','301'],ans:0},
+      {q:'Use of flexbox property to center items?',opts:['justify-content:center','align:center','float:center','place:center'],ans:0}
+    ]
+  };
+  const pool = qpool[courseId]||[];
+  const out=[]; for(let i=0;i<n;i++){ out.push(pool[i%pool.length]); }
+  return out;
+}
+
+// Build 10 exams and 10 quizzes
+const EXAMS = Array.from({length:10}).map((_,i)=>({
+  id:'exam'+(i+1),
+  title:`Exam ${i+1} - ${COURSES[i%COURSES.length].title}`,
+  courseId:COURSES[i%COURSES.length].id,
+  duration: (20 + (i%3)*10), // minutes
+  questions: sampleQuestionsForCourse(COURSES[i%COURSES.length].id,5)
+}));
+
+const QUIZZES = Array.from({length:10}).map((_,i)=>({
+  id:'quiz'+(i+1),
+  title:`Quiz ${i+1} - ${COURSES[i%COURSES.length].title}`,
+  courseId:COURSES[i%COURSES.length].id,
+  duration: (5 + (i%2)*5),
+  questions: sampleQuestionsForCourse(COURSES[i%COURSES.length].id,5)
+}));
+
+const PROJECTS = Array.from({length:5}).map((_,i)=>({id:'proj'+(i+1),title:`Project ${i+1}`,courseId:COURSES[i%COURSES.length].id,desc:`Mini project ${i+1} for ${COURSES[i%COURSES.length].title}`,deadline: new Date(Date.now()+ (i+3)*24*3600*1000).toLocaleDateString()}));
+
+// -------------------------- Simple localAuth + storage --------------------------
+const storage = {
+  users: JSON.parse(localStorage.getItem('demo_users')||'[]'),
+  sessions: JSON.parse(localStorage.getItem('demo_sessions')||'{}'),
+  results: JSON.parse(localStorage.getItem('demo_results')||'[]')
+};
+
+function saveStorage(){
+  localStorage.setItem('demo_users', JSON.stringify(storage.users));
+  localStorage.setItem('demo_sessions', JSON.stringify(storage.sessions));
+  localStorage.setItem('demo_results', JSON.stringify(storage.results));
+}
+
+let currentUser = null;
+
+// -------------------------- UI wiring --------------------------
+const views = {dashboard:document.getElementById('dashboardView'),exams:document.getElementById('examsView'),quizzes:document.getElementById('quizzesView'),projects:document.getElementById('projectsView'),results:document.getElementById('resultsView'),profile:document.getElementById('profileView')};
+function showView(name){ document.getElementById('pageTitle').textContent = name.charAt(0).toUpperCase()+name.slice(1); Object.keys(views).forEach(k=>views[k].style.display = (k===name? 'block':'none')); }
+
+document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
+
+// initial render
+function renderCourses(){ const el=document.getElementById('coursesList'); el.innerHTML=''; COURSES.forEach(c=>{ const li=document.createElement('li'); li.innerHTML = `<strong>${c.title}</strong><div class="muted" style="font-size:12px">${c.desc}</div>`; el.appendChild(li); }); }
+
+function renderExams(){ const el=document.getElementById('examsList'); el.innerHTML=''; EXAMS.forEach(ex=>{ const li=document.createElement('li'); li.innerHTML = `<div><strong>${ex.title}</strong><div class="muted" style="font-size:12px">Duration: ${ex.duration} min • Course: ${COURSES.find(c=>c.id===ex.courseId).title}</div></div><div><button class="btn startExam" data-id="${ex.id}">Start</button></div>`; el.appendChild(li); }); }
+
+function renderQuizzes(){ const el=document.getElementById('quizzesList'); el.innerHTML=''; QUIZZES.forEach(q=>{ const li=document.createElement('li'); li.innerHTML = `<div><strong>${q.title}</strong><div class="muted" style="font-size:12px">Duration: ${q.duration} min • Course: ${COURSES.find(c=>c.id===q.courseId).title}</div></div><div><button class="btn startQuiz" data-id="${q.id}">Start</button></div>`; el.appendChild(li); }); }
+
+function renderProjects(){ const el=document.getElementById('projectsUL'); el.innerHTML=''; PROJECTS.forEach(p=>{ const li=document.createElement('li'); li.style.padding='12px'; li.style.borderRadius='8px'; li.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><div><strong>${p.title}</strong><div class="muted" style="font-size:12px">${p.desc} • Deadline: ${p.deadline}</div></div><div><button class="btn submitProj" data-id="${p.id}">Submit</button></div></div>`; el.appendChild(li); }); }
+
+function renderDashboard(){ const up = document.getElementById('upcomingExams'); up.innerHTML=''; EXAMS.slice(0,3).forEach(e=>{ const li=document.createElement('li'); li.innerHTML=`<div><strong>${e.title}</strong><div class="muted" style="font-size:12px">Starts soon • ${COURSES.find(c=>c.id===e.courseId).title}</div></div><div><button class="btn startExam" data-id="${e.id}">Start</button></div>`; up.appendChild(li); });
+  document.getElementById('projectList').innerHTML = PROJECTS.map(p=>`<li style="padding:8px">${p.title} <div class="muted" style="font-size:12px">Due ${p.deadline}</div></li>`).join('');
+  const results = storage.results.filter(r=>r.user===currentUser?.email);
+  document.getElementById('statExams').textContent = results.filter(r=>r.type==='exam').length;
+  document.getElementById('statQuizzes').textContent = results.filter(r=>r.type==='quiz').length;
+  const avg = results.length? Math.round(results.reduce((s,r)=>s+r.score,0)/results.length):0;
+  document.getElementById('statAvg').textContent = avg + '%';
+}
+
+// Sign in / register (simple)
+function openAuth(mode){
+  const html = `<div style="padding:8px"><h3>${mode}</h3>
+    <label>Email</label><input id="authEmail" style="width:100%;padding:8px;margin:6px 0"/>
+    <label>Name</label><input id="authName" style="width:100%;padding:8px;margin:6px 0"/>
+    <label>Password</label><input id="authPass" type="password" style="width:100%;padding:8px;margin:6px 0"/>
+    <div style="display:flex;gap:8px;margin-top:8px"><button id="authSubmit" class="btn">${mode}</button><button id="authCancel" style="padding:8px;border-radius:8px">Cancel</button></div></div>`;
+  const modal = document.createElement('div'); modal.className='modal'; modal.style.display='grid'; modal.innerHTML = `<div class="panel">${html}</div>`;
+  document.body.appendChild(modal);
+  modal.querySelector('#authCancel').addEventListener('click',()=>modal.remove());
+  modal.querySelector('#authSubmit').addEventListener('click',()=>{
+    const email=modal.querySelector('#authEmail').value.trim(); const name=modal.querySelector('#authName').value.trim()||'Student'; const pass=modal.querySelector('#authPass').value.trim()||'pass';
+    if(!email){alert('Enter email');return}
+    if(mode==='Register'){ if(storage.users.some(u=>u.email===email)){alert('User exists');return} storage.users.push({email,name,password:pass,enrolled:[COURSES[0].id]}); saveStorage(); alert('Registered'); modal.remove(); }
+    else { const u = storage.users.find(u=>u.email===email); if(!u){alert('User not found — register first');return} currentUser=u; document.getElementById('userName').textContent = currentUser.name; document.getElementById('welcome').textContent = `Signed in as ${currentUser.email}`; modal.remove(); renderDashboard(); }
+  });
+}
+
+// attach auth buttons
+document.getElementById('signinBtn').addEventListener('click',()=>openAuth('Sign in'));
+document.getElementById('signupBtn').addEventListener('click',()=>openAuth('Register'));
+
+// Start exam/quiz
+function openExamById(id, type='exam'){
+  const source = (type==='exam'?EXAMS:QUIZZES).find(x=>x.id===id);
+  if(!source){alert('Not found');return}
+  const modal = document.getElementById('modal'); modal.style.display='grid';
+  document.getElementById('modalTitle').textContent = source.title;
+  const body = document.getElementById('modalBody'); body.innerHTML='';
+  const answers = JSON.parse(localStorage.getItem('answers_'+id+'_'+(currentUser?.email||'guest'))||'{}');
+  source.questions.forEach((q,i)=>{
+    const div = document.createElement('div'); div.className='question'; div.innerHTML = `<div><strong>Q${i+1}.</strong> ${q.q}</div><div class="options">${q.opts.map((o,oi)=>`<label><input type="radio" name="q${i}" value="${oi}" ${answers[i]==oi? 'checked':''}/> ${o}</label>`).join('')}</div>`;
+    body.appendChild(div);
+  });
+  // timer
+  let seconds = source.duration*60; const timerEl = document.getElementById('timer');
+  function renderTimer(){ const m=Math.floor(seconds/60).toString().padStart(2,'0'); const s=(seconds%60).toString().padStart(2,'0'); timerEl.textContent = `${m}:${s}`; }
+  renderTimer();
+  const prog = document.getElementById('progBar');
+  let savedInterval = setInterval(()=>{
+    seconds--; renderTimer(); const pct = Math.max(0,100- Math.floor((seconds/(source.duration*60))*100)); prog.style.width = pct + '%';
+    // autosave answers
+    const radios = body.querySelectorAll('input[type=radio]'); const ans = {};
+    radios.forEach(r=>{ if(r.checked){ const name=r.name; const idx=parseInt(name.replace('q','')); ans[idx]=parseInt(r.value); } });
+    localStorage.setItem('answers_'+id+'_'+(currentUser?.email||'guest'), JSON.stringify(ans));
+    if(seconds<=0){ clearInterval(savedInterval); alert('Time up — auto submitting'); submitAnswers(id,type); }
+  },1000);
+
+  document.getElementById('closeModal').onclick = ()=>{ clearInterval(savedInterval); modal.style.display='none'; };
+  document.getElementById('saveAnswers').onclick = ()=>{ const radios = body.querySelectorAll('input[type=radio]'); const ans = {}; radios.forEach(r=>{ if(r.checked){ const name=r.name; const idx=parseInt(name.replace('q','')); ans[idx]=parseInt(r.value); } }); localStorage.setItem('answers_'+id+'_'+(currentUser?.email||'guest'), JSON.stringify(ans)); alert('Saved'); };
+  document.getElementById('submitAnswers').onclick = ()=>{ clearInterval(savedInterval); submitAnswers(id,type); };
+}
+
+function submitAnswers(id,type){ const source = (type==='exam'?EXAMS:QUIZZES).find(x=>x.id===id); const saved = JSON.parse(localStorage.getItem('answers_'+id+'_'+(currentUser?.email||'guest'))||'{}'); let score=0; source.questions.forEach((q,i)=>{ if(saved[i]===undefined) return; if(parseInt(saved[i])===q.ans) score+= Math.round(100/source.questions.length); }); const result = {id:id,user:currentUser?.email||'guest',type,score,when:new Date().toISOString(),sourceTitle:source.title}; storage.results.push(result); saveStorage(); document.getElementById('modal').style.display='none'; alert(`Submitted — Score: ${score}%`); renderDashboard(); renderResults(); }
+
+// results view
+function renderResults(){ const cont = document.getElementById('resultsContainer'); cont.innerHTML=''; const results = storage.results.filter(r=>r.user===currentUser?.email);
+  if(!results.length){ cont.innerHTML='<div class="muted">No results yet.</div>'; return }
+  results.forEach(r=>{ const div=document.createElement('div'); div.className='card'; div.style.marginTop='10px'; div.innerHTML = `<div style="display:flex;justify-content:space-between"><div><strong>${r.sourceTitle}</strong><div class="muted">${r.type.toUpperCase()} • ${new Date(r.when).toLocaleString()}</div></div><div style="text-align:right"><div style="font-size:20px;font-weight:800">${r.score}%</div><div class="muted">${r.user}</div></div></div>`; cont.appendChild(div); }); }
+
+// profile
+function renderProfile(){ const p = document.getElementById('profileInfo'); if(!currentUser){ p.innerHTML = '<div class="muted">Not signed in</div>'; return } p.innerHTML = `<div><strong>${currentUser.name}</strong><div class="muted">${currentUser.email}</div><div style="margin-top:8px"><strong>Enrolled:</strong> ${currentUser.enrolled.map(id=>COURSES.find(c=>c.id===id).title).join(', ')}</div></div>`; }
+
+// event delegation for start buttons
+document.body.addEventListener('click', (e)=>{
+  if(e.target.matches('.startExam')){ if(!currentUser){ alert('Please sign in to start exams'); return } openExamById(e.target.dataset.id,'exam'); }
+  if(e.target.matches('.startQuiz')){ if(!currentUser){ alert('Please sign in to start quizzes'); return } openExamById(e.target.dataset.id,'quiz'); }
+  if(e.target.matches('.submitProj')){ if(!currentUser){ alert('Please sign in to submit projects'); return } const id=e.target.dataset.id; const text = prompt('Paste link to your project (or description)'); if(text){ storage.results.push({id:'projres_'+id,user:currentUser.email,type:'project',score:Math.floor(Math.random()*41)+60,when:new Date().toISOString(),sourceTitle: PROJECTS.find(p=>p.id===id).title}); saveStorage(); alert('Project submitted and auto-graded (demo)'); renderDashboard(); renderResults(); } }
+});
+
+// initial mount
+renderCourses(); renderExams(); renderQuizzes(); renderProjects(); renderDashboard();
+
+// if no users in demo, create a sample user
+if(!storage.users.length){ storage.users.push({email:'student@example.com',name:'Demo Student',password:'demo',enrolled:[COURSES[0].id,COURSES[1].id]}); saveStorage(); }
+
+// set default current user to demo for easier testing
+currentUser = storage.users[0]; document.getElementById('userName').textContent = currentUser.name; document.getElementById('welcome').textContent = `Signed in as ${currentUser.email}`; renderDashboard(); renderResults(); renderProfile();
+
+// quick actions
+document.getElementById('quickExam').addEventListener('click', ()=>{ const firstExam = EXAMS[0].id; openExamById(firstExam,'exam'); });
+
+// navigation defaults
+showView('dashboard');
+
+</script>
+</body>
+</html>
